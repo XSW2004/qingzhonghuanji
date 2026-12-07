@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17211e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2317211e'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h13' stroke='%23d8f36b' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <title>轻重缓急 · 现在该做什么</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="轻重缓急首页">
+        <span class="brand-mark" aria-hidden="true">缓</span>
+        <span class="brand-copy"><strong>轻重缓急</strong><small>先做此刻最值得做的事</small></span>
+      </a>
+      <div class="topbar-center" id="topbar-center">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="topbar-summary">正在整理你的清单</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="button button-ghost" id="open-completed-top" type="button" aria-haspopup="dialog">
+          已完成 <span class="count-badge" id="completed-count-top">0</span>
+        </button>
+        <button class="button button-primary" id="new-task-top" type="button">
+          <span aria-hidden="true">＋</span> 新任务
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="任务导航">
+        <div class="sidebar-intro">
+          <span class="eyebrow">今日调度</span>
+          <p id="today-line">先把注意力放对地方。</p>
+        </div>
+        <nav class="side-nav">
+          <button class="nav-item is-active" type="button" aria-current="page">
+            <span class="nav-icon" aria-hidden="true">◫</span>
+            <span>待办清单</span>
+            <span class="nav-count" id="active-count">0</span>
+          </button>
+          <button class="nav-item" id="open-completed-sidebar" type="button" aria-haspopup="dialog">
+            <span class="nav-icon" aria-hidden="true">✓</span>
+            <span>已完成</span>
+            <span class="nav-count" id="completed-count-sidebar">0</span>
+          </button>
+        </nav>
+
+        <section class="sidebar-section" aria-labelledby="rule-title">
+          <div class="section-label-row">
+            <h2 class="section-label" id="rule-title">当前规则</h2>
+            <button class="text-button" id="open-mode-help" type="button" aria-label="查看规则说明">?</button>
+          </div>
+          <p class="rule-name" id="sidebar-mode-name">混合规则</p>
+          <p class="rule-copy" id="sidebar-mode-copy">超出可用时间的任务暂时收起，场所不符会降权并提示。</p>
+        </section>
+
+        <section class="sidebar-section" aria-labelledby="preset-title">
+          <div class="section-label-row">
+            <h2 class="section-label" id="preset-title">决策气质</h2>
+          </div>
+          <div class="mini-preset-list" id="sidebar-presets">
+            <button class="mini-preset" type="button" data-preset="deadline">截止优先</button>
+            <button class="mini-preset" type="button" data-preset="energy">精力友好</button>
+            <button class="mini-preset" type="button" data-preset="quick">快速清空</button>
+          </div>
+        </section>
+
+        <div class="sidebar-footer">
+          <span class="storage-indicator" aria-hidden="true"></span>
+          <span>数据只保存在这台设备</span>
+        </div>
+      </aside>
+
+      <main class="main-column">
+        <div class="main-heading">
+          <div>
+            <span class="eyebrow">决策台 / 现在</span>
+            <h1>此刻，先做哪一件？</h1>
+          </div>
+          <button class="decide-button" id="decide-now" type="button">
+            <span class="decide-pulse" aria-hidden="true"></span>
+            帮我决定
+          </button>
+        </div>
+
+        <section id="recommendation" class="recommendation" aria-live="polite"></section>
+
+        <div class="queue-heading">
+          <div>
+            <span class="eyebrow">候补队列</span>
+            <h2>接下来的选择</h2>
+          </div>
+          <p id="queue-summary">正在计算</p>
+        </div>
+        <section id="task-list" class="task-list" aria-label="候补任务"></section>
+      </main>
+
+      <aside class="inspector" aria-label="决策条件与权重">
+        <section class="panel context-panel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">此刻状态</span>
+              <h2>给现在一个坐标</h2>
+            </div>
+            <span class="status-stamp" id="context-stamp">45 min</span>
+          </div>
+
+          <label class="field-label" for="available-minutes">现在能处理多久</label>
+          <div class="duration-input-wrap">
+            <input id="available-minutes" type="number" min="1" max="720" step="5" value="45" inputmode="numeric">
+            <span>分钟</span>
+          </div>
+          <div class="quick-durations" aria-label="快捷可用时间">
+            <button type="button" data-minutes="15">15</button>
+            <button type="button" data-minutes="30">30</button>
+            <button type="button" class="is-active" data-minutes="45">45</button>
+            <button type="button" data-minutes="60">60</button>
+            <button type="button" data-minutes="90">90</button>
+          </div>
+
+          <div class="field-label-row location-label-row">
+            <label class="field-label" for="current-location">现在所在场所</label>
+            <button class="text-button" id="manage-locations" type="button">管理选项</button>
+          </div>
+          <input id="current-location" class="text-input" type="text" list="location-options" value="书桌" autocomplete="off" placeholder="例如：书桌、公司、地铁">
+          <datalist id="location-options"></datalist>
+          <div class="location-quick-list" id="location-quick-list" aria-label="常用场所"></div>
+
+          <div class="field-label-row">
+            <span class="field-label">当前精力</span>
+            <span class="field-hint" id="energy-label">3 · 中等</span>
+          </div>
+          <div class="energy-scale" id="energy-scale" role="radiogroup" aria-label="当前精力">
+            <button type="button" role="radio" aria-checked="false" data-energy="1" title="低精力">1</button>
+            <button type="button" role="radio" aria-checked="false" data-energy="2" title="偏低">2</button>
+            <button type="button" role="radio" aria-checked="true" data-energy="3" title="中等">3</button>
+            <button type="button" role="radio" aria-checked="false" data-energy="4" title="较高">4</button>
+            <button type="button" role="radio" aria-checked="false" data-energy="5" title="充沛">5</button>
+          </div>
+        </section>
+
+        <section class="panel weights-panel">
+          <div class="panel-heading compact">
+            <div>
+              <span class="eyebrow">自定义权重</span>
+              <h2>你更在意什么</h2>
+            </div>
+            <button class="text-button" id="reset-weights" type="button">恢复默认</button>
+          </div>
+          <div class="preset-tabs" id="preset-tabs" role="group" aria-label="权重预设">
+            <button type="button" data-preset="balanced">均衡</button>
+            <button type="button" data-preset="deadline">截止</button>
+            <button type="button" data-preset="energy">精力</button>
+            <button type="button" data-preset="quick">速清</button>
+            <button type="button" class="is-active" data-preset="custom">自定义</button>
+          </div>
+          <div class="weight-list" id="weight-list"></div>
+          <p class="weight-note">权重会自动归一化，不需要手动凑成 100。</p>
+        </section>
+
+        <section class="panel mode-panel">
+          <div class="panel-heading compact">
+            <div>
+              <span class="eyebrow">冲突处理</span>
+              <h2>过滤模式</h2>
+            </div>
+          </div>
+          <div class="mode-stack" id="mode-stack">
+            <button class="mode-option" type="button" data-mode="strict">
+              <span class="mode-radio" aria-hidden="true"></span>
+              <span><b>严格过滤</b><small>时间和场所不符都隐藏</small></span>
+            </button>
+            <button class="mode-option is-active" type="button" data-mode="hybrid">
+              <span class="mode-radio" aria-hidden="true"></span>
+              <span><b>混合规则</b><small>时间不符隐藏，场所不符降权</small></span>
+            </button>
+            <button class="mode-option" type="button" data-mode="soft">
+              <span class="mode-radio" aria-hidden="true"></span>
+              <span><b>软性排序</b><small>不隐藏，只降权并提示风险</small></span>
+            </button>
+          </div>
+        </section>
+      </aside>
+
+    <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="completed-drawer" class="completed-drawer" aria-labelledby="completed-title" aria-hidden="true">
+      <div class="drawer-heading">
+        <div>
+          <span class="eyebrow">已归档</span>
+          <h2 id="completed-title">完成的事</h2>
+        </div>
+        <button class="icon-button" id="close-completed" type="button" aria-label="关闭已完成侧边栏">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="drawer-note">这里默认收起，不打扰当前清单。需要时可以恢复或永久删除。</p>
+      <div id="completed-list" class="completed-list"></div>
+    </aside>
+
+    <dialog id="task-dialog" class="app-dialog task-dialog">
+      <form id="task-form" novalidate>
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow" id="task-dialog-eyebrow">新建任务</span>
+            <h2 id="task-dialog-title">把这件事说清楚</h2>
+          </div>
+          <button class="icon-button dialog-close" type="button" data-close-dialog="task-dialog" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <input type="hidden" id="task-id">
+        <label class="form-field full">
+          <span>任务名称 <em>必填</em></span>
+          <input id="task-title" name="title" type="text" maxlength="80" required autocomplete="off" placeholder="例如：整理项目周报">
+        </label>
+
+        <div class="form-grid">
+          <label class="form-field">
+            <span>截止时间 <small>可选</small></span>
+            <input id="task-deadline" name="deadline" type="datetime-local">
+          </label>
+          <label class="form-field">
+            <span>预计耗时</span>
+            <div class="input-suffix"><input id="task-duration" name="duration" type="number" min="1" max="720" step="5" value="30" required><i>分钟</i></div>
+          </label>
+        </div>
+        <div class="duration-chips" id="task-duration-chips" aria-label="快捷耗时">
+          <button type="button" data-duration="10">10</button>
+          <button type="button" data-duration="20">20</button>
+          <button type="button" data-duration="30" class="is-active">30</button>
+          <button type="button" data-duration="45">45</button>
+          <button type="button" data-duration="60">60</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="form-field">
+            <span>重要程度 <output id="task-importance-output">4 / 5</output></span>
+            <input id="task-importance" name="importance" type="range" min="1" max="5" step="1" value="4">
+          </label>
+          <label class="form-field">
+            <span>任务难度 <output id="task-difficulty-output">3 / 5</output></span>
+            <input id="task-difficulty" name="difficulty" type="range" min="1" max="5" step="1" value="3">
+          </label>
+        </div>
+
+        <div class="form-grid">
+          <label class="form-field">
+            <span>所需场所</span>
+            <input id="task-location" name="location" type="text" list="location-options" value="任意" autocomplete="off">
+          </label>
+          <label class="form-field">
+            <span>所需精力 <output id="task-energy-output">3 / 5</output></span>
+            <input id="task-energy" name="energy" type="range" min="1" max="5" step="1" value="3">
+          </label>
+        </div>
+
+        <label class="switch-row">
+          <span><b>临时加急</b><small>这件事需要插到前面</small></span>
+          <input id="task-urgent" name="urgent" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+
+        <label class="form-field full">
+          <span>备注 <small>可选</small></span>
+          <textarea id="task-notes" name="notes" rows="3" maxlength="300" placeholder="补一句上下文，让未来的自己少想一步"></textarea>
+        </label>
+
+        <p class="form-error" id="task-form-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-close-dialog="task-dialog">取消</button>
+          <button class="button button-primary" type="submit" id="save-task">保存任务</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirm-dialog" class="app-dialog confirm-dialog">
+      <div class="confirm-icon" id="confirm-icon" aria-hidden="true">?</div>
+      <span class="eyebrow" id="confirm-eyebrow">请确认</span>
+      <h2 id="confirm-title">确认完成？</h2>
+      <p id="confirm-message"></p>
+      <div class="confirm-task-name" id="confirm-task-name"></div>
+      <div class="dialog-actions">
+        <button class="button button-secondary" id="confirm-cancel" type="button">再想想</button>
+        <button class="button button-primary" id="confirm-action" type="button">确认完成</button>
+      </div>
+    </dialog>
+
+    <dialog id="location-dialog" class="app-dialog location-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">共享选项</span>
+          <h2>管理常用场所</h2>
+        </div>
+        <button class="icon-button dialog-close" id="close-location-dialog" type="button" data-close-dialog="location-dialog" aria-label="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="dialog-intro">这里保存的选项会同时用于“现在所在场所”和任务所需场所。自动记住的新场所也会出现在这里。</p>
+      <form id="location-form">
+        <label class="form-field">
+          <span>新增场所</span>
+          <div class="location-add-row">
+            <input id="new-location" type="text" maxlength="30" autocomplete="off" placeholder="例如：阳台、咖啡店、图书馆">
+            <button class="button button-primary" type="submit">添加</button>
+          </div>
+        </label>
+      </form>
+      <div class="location-manager-heading">
+        <span>已保存选项</span>
+        <small>未删除会一直保留</small>
+      </div>
+      <div class="location-manager-list" id="location-manager-list"></div>
+      <div class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close-dialog="location-dialog">关闭</button>
+      </div>
+    </dialog>
+
+    <dialog id="mode-help-dialog" class="app-dialog help-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">规则说明</span>
+          <h2>三种过滤模式</h2>
+        </div>
+        <button class="icon-button dialog-close" type="button" data-close-dialog="mode-help-dialog" aria-label="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="help-list">
+        <div><b>严格过滤</b><p>时间不够或场所不符的任务直接不进入推荐队列。</p></div>
+        <div><b>混合规则</b><p>时间不够的任务隐藏；场所不符保留，但明显降权并说明原因。</p></div>
+        <div><b>软性排序</b><p>所有任务都保留，时间和场所冲突会降权，风险写在任务卡上。</p></div>
+      </div>
+      <div class="dialog-actions"><button class="button button-primary" type="button" data-close-dialog="mode-help-dialog">知道了</button></div>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script src="scoring.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

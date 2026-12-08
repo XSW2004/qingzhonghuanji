@@ -433,6 +433,7 @@ svg { display: block; }
 .field-label-row .field-label { margin: 0; }
 .field-hint { color: var(--muted); font-size: 9px; }
 .duration-input-wrap {
+  gap: 8px;
   min-height: 58px;
   display: flex;
   align-items: center;
@@ -443,8 +444,8 @@ svg { display: block; }
   transition: border-color .15s ease;
 }
 .duration-input-wrap:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px rgba(12,103,91,.09); }
-.duration-input-wrap input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-family: var(--font-data); font-size: 27px; font-weight: 800; }
-.duration-input-wrap span { color: var(--muted); font-size: 10px; }
+.duration-input-wrap input { flex: 1; width: 0; min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font-family: var(--font-data); font-size: 27px; font-weight: 800; }
+.duration-input-wrap span { white-space: nowrap; color: var(--muted); font-size: 10px; }
 .quick-durations { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 7px; }
 .quick-durations button {
   min-height: 28px;

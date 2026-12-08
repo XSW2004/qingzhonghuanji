@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17211e">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2317211e'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h13' stroke='%23d8f36b' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
   <title>轻重缓急 · 现在该做什么</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=duration-fields">
 </head>
 <body>
   <div class="app-shell">
@@ -105,13 +105,15 @@
               <span class="eyebrow">此刻状态</span>
               <h2>给现在一个坐标</h2>
             </div>
-            <span class="status-stamp" id="context-stamp">45 min</span>
+            <span class="status-stamp" id="context-stamp">45 分钟</span>
           </div>
 
-          <label class="field-label" for="available-minutes">现在能处理多久</label>
-          <div class="duration-input-wrap">
-            <input id="available-minutes" type="number" min="1" max="720" step="5" value="45" inputmode="numeric">
-            <span>分钟</span>
+          <div class="field-label" id="available-duration-label">现在能处理多久</div>
+          <div class="duration-input-wrap" id="available-duration" role="group" aria-labelledby="available-duration-label">
+            <input id="available-hours" type="number" min="0" max="12" step="1" value="0" inputmode="numeric" aria-labelledby="available-hours-unit">
+            <span id="available-hours-unit">小时</span>
+            <input id="available-minutes" type="number" min="0" max="59" step="1" value="45" inputmode="numeric" aria-labelledby="available-minutes-unit">
+            <span id="available-minutes-unit">分钟</span>
           </div>
           <div class="quick-durations" aria-label="快捷可用时间">
             <button type="button" data-minutes="15">15</button>
@@ -341,6 +343,6 @@
   </div>
 
   <script src="scoring.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=duration-fields"></script>
 </body>
 </html>

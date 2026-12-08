@@ -278,7 +278,7 @@
     $('#sidebar-mode-name').textContent = modeMeta().name;
     $('#sidebar-mode-copy').textContent = modeMeta().copy;
     $('#today-line').textContent = active ? `${active} 件待办，先处理最合适的一件。` : '清单暂时空了，安心休息。';
-    $('#topbar-summary').textContent = `${new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })} · ${active} 件待办 · 现在有 ${state.context.availableMinutes} 分钟`;
+    $('#topbar-summary').textContent = `${new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })} · ${active} 件待办 · 现在有 ${formatMinutes(state.context.availableMinutes)}`;
     $$('.mini-preset').forEach((button) => {
       button.style.color = button.dataset.preset === state.preset ? 'var(--green)' : '';
       button.style.borderColor = button.dataset.preset === state.preset ? 'var(--green)' : '';
@@ -340,13 +340,22 @@
     });
   }
 
-  function renderContext() {
-    $('#available-minutes').value = state.context.availableMinutes;
-    $('#current-location').value = state.context.location;
-    $('#context-stamp').textContent = `${state.context.availableMinutes} min`;
+  function renderDurationInputs() {
+    $('#available-hours').value = Math.floor(state.context.availableMinutes / 60);
+    $('#available-minutes').value = state.context.availableMinutes % 60;
+  }
+
+  function renderDurationStatus() {
+    $('#context-stamp').textContent = formatMinutes(state.context.availableMinutes);
     $$('.quick-durations [data-minutes]').forEach((button) => {
       button.classList.toggle('is-active', Number(button.dataset.minutes) === Number(state.context.availableMinutes));
     });
+  }
+
+  function renderContext() {
+    renderDurationInputs();
+    renderDurationStatus();
+    $('#current-location').value = state.context.location;
     renderEnergy();
     renderLocationOptions();
   }
@@ -391,7 +400,7 @@
       const hasActive = activeTasks().length > 0;
       const heading = hasActive ? '这会儿没有合适的任务' : '清单已经空了';
       const copy = hasActive
-        ? `当前有 ${state.context.availableMinutes} 分钟，场所是「${escapeHTML(state.context.location)}」。${filteredCount ? `有 ${filteredCount} 件任务被当前规则收起。` : '可以换个过滤模式，或补一件现在能做的事。'}`
+        ? `当前有 ${formatMinutes(state.context.availableMinutes)}，场所是「${escapeHTML(state.context.location)}」。${filteredCount ? `有 ${filteredCount} 件任务被当前规则收起。` : '可以换个过滤模式，或补一件现在能做的事。'}`
         : '待办已经处理完。去做点不需要被清单管理的事吧。';
       els.recommendation.innerHTML = `
         <div class="recommendation-empty">
@@ -856,26 +865,19 @@
       if (event.key === 'Escape' && els.completedDrawer.classList.contains('is-open')) closeCompletedDrawer();
     });
 
-    $('#available-minutes').addEventListener('input', (event) => {
-      const value = Number(event.target.value);
-      if (value >= 1) {
-        state.context.availableMinutes = clamp(Math.round(value), 1, 720);
-        skippedTaskIds.clear();
-        $('#context-stamp').textContent = `${state.context.availableMinutes} min`;
-        $$('.quick-durations [data-minutes]').forEach((button) => {
-          button.classList.toggle('is-active', Number(button.dataset.minutes) === Number(state.context.availableMinutes));
-        });
-        saveState();
-        renderNavigation();
-        renderPriorities();
-      }
-    });
-    $('#available-minutes').addEventListener('change', (event) => {
-      const value = clamp(Math.round(Number(event.target.value) || 45), 1, 720);
-      state.context.availableMinutes = value;
-      event.target.value = value;
+    const durationInput = $('#available-duration');
+    durationInput.addEventListener('input', () => {
+      const hours = Math.max(0, Math.round(Number($('#available-hours').value)));
+      const minutes = Math.max(0, Math.round(Number($('#available-minutes').value)));
+      state.context.availableMinutes = clamp(hours * 60 + minutes, 1, 720);
+      skippedTaskIds.clear();
       saveState();
-      renderAll();
+      renderDurationStatus();
+      renderNavigation();
+      renderPriorities();
+    });
+    durationInput.addEventListener('focusout', (event) => {
+      if (!durationInput.contains(event.relatedTarget)) renderDurationInputs();
     });
     $$('.quick-durations [data-minutes]').forEach((button) => {
       button.addEventListener('click', () => {

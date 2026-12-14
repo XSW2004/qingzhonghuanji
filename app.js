@@ -29,6 +29,15 @@
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>',
     chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5 5 5-5"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l10 6.5-10 6.5z"/></svg>',
+  };
+
+  const FILTERS = {
+    all: { label: '全部', test: () => true },
+    today: { label: '今天截止', test: (task) => hoursUntil(task.deadline) > 0 && hoursUntil(task.deadline) <= 24 },
+    overdue: { label: '已逾期', test: (task) => Boolean(task.deadline) && new Date(task.deadline).getTime() < Date.now() },
+    urgent: { label: '加急', test: (task) => Boolean(task.urgent) },
+    nodeadline: { label: '无截止', test: (task) => !task.deadline },
   };
 
   const els = {
@@ -42,13 +51,29 @@
     taskForm: $('#task-form'),
     confirmDialog: $('#confirm-dialog'),
     modeHelpDialog: $('#mode-help-dialog'),
+    dataDialog: $('#data-dialog'),
+    dataSummary: $('#data-summary'),
+    dataHint: $('#data-hint'),
+    importFile: $('#import-file'),
     toastRegion: $('#toast-region'),
+    searchInput: $('#task-search'),
+    clearSearch: $('#clear-search'),
+    filterChips: $('#filter-chips'),
+    timerBar: $('#timer-bar'),
+    timerTitle: $('#timer-title'),
+    timerClock: $('#timer-clock'),
+    timerProgress: $('#timer-progress'),
+    timerToggle: $('#timer-toggle'),
+    timerEyebrow: $('#timer-eyebrow'),
   };
 
   let storageAvailable = true;
   let skippedTaskIds = new Set();
   let confirmHandler = null;
   let expandedTaskId = null;
+  let searchQuery = '';
+  let activeFilter = 'all';
+  let timer = null;
 
   function makeId() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
@@ -163,6 +188,10 @@
     return Math.min(max, Math.max(min, value));
   }
 
+  function pad2(number) {
+    return String(number).padStart(2, '0');
+  }
+
   function formatMinutes(minutes) {
     const value = Math.max(1, Math.round(Number(minutes) || 0));
     if (value < 60) return `${value} 分钟`;
@@ -221,6 +250,39 @@
     return Math.max(0, Math.floor((Date.now() - created) / 86400000));
   }
 
+  function hoursUntil(iso) {
+    if (!iso) return Infinity;
+    const stamp = new Date(iso).getTime();
+    if (!Number.isFinite(stamp)) return Infinity;
+    return (stamp - Date.now()) / 3600000;
+  }
+
+  function isFiltering() {
+    return activeFilter !== 'all' || Boolean(searchQuery);
+  }
+
+  function matchesSearch(task) {
+    if (!searchQuery) return true;
+    const haystack = `${task.title || ''} ${task.notes || ''} ${task.location || ''}`.toLocaleLowerCase('zh-CN');
+    return haystack.includes(searchQuery);
+  }
+
+  function matchesFilter(task) {
+    const filter = FILTERS[activeFilter] || FILTERS.all;
+    return filter.test(task) && matchesSearch(task);
+  }
+
+  function visibleTasks() {
+    return activeTasks().filter(matchesFilter);
+  }
+
+  function describeFilter() {
+    const bits = [];
+    if (activeFilter !== 'all') bits.push(`筛选「${FILTERS[activeFilter].label}」`);
+    if (searchQuery) bits.push(`搜索「${searchQuery}」`);
+    return bits.join(' · ');
+  }
+
   function activeTasks() {
     return state.tasks.filter((task) => !task.completedAt);
   }
@@ -237,12 +299,28 @@
     return MODE_META[state.context.mode] || MODE_META.hybrid;
   }
 
-  function toast(message) {
+  function toast(message, options = {}) {
     const node = document.createElement('div');
     node.className = 'toast';
-    node.textContent = message;
+    const text = document.createElement('span');
+    text.className = 'toast-text';
+    text.textContent = message;
+    node.appendChild(text);
+    if (options.actionLabel && typeof options.onAction === 'function') {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'toast-action';
+      action.textContent = options.actionLabel;
+      action.addEventListener('click', () => {
+        node.remove();
+        options.onAction();
+      });
+      node.appendChild(action);
+    }
     els.toastRegion.appendChild(node);
-    window.setTimeout(() => node.remove(), 3200);
+    while (els.toastRegion.children.length > 3) els.toastRegion.firstElementChild.remove();
+    window.setTimeout(() => node.remove(), options.actionLabel ? 6500 : 3200);
+    return node;
   }
 
   function buildReasons(result) {
@@ -445,6 +523,7 @@
             <div class="rec-reasons">${reasons.map((reason) => `<span class="reason-chip"><b>✓</b> ${escapeHTML(reason)}</span>`).join('')}</div>
             ${result.warnings.length ? `<div class="rec-warnings">${result.warnings.map((warning) => `<span class="rec-warning">△ ${escapeHTML(warning)}</span>`).join('')}</div>` : ''}
             <div class="rec-actions">
+              <button class="button rec-start" type="button" data-action="start">▶ 开始做</button>
               <button class="button rec-complete" type="button" data-action="complete">完成这件事</button>
               <button class="button rec-swap" type="button" data-action="swap">换一件</button>
               <button class="button rec-edit" type="button" data-action="edit">编辑</button>
@@ -509,6 +588,7 @@
         <div class="task-side">
           <div class="task-score"><strong>${result.score}</strong><small>推荐分</small></div>
           <div class="task-actions">
+            <button class="icon-button" type="button" data-action="start" aria-label="开始做 ${escapeHTML(task.title)}">${ICONS.play}</button>
             <button class="icon-button task-details-toggle" type="button" data-action="details" aria-label="查看评分依据" aria-expanded="${expanded}">${ICONS.chevron}</button>
             <button class="icon-button" type="button" data-action="edit" aria-label="编辑 ${escapeHTML(task.title)}">${ICONS.edit}</button>
             <button class="icon-button danger" type="button" data-action="delete" aria-label="删除 ${escapeHTML(task.title)}">${ICONS.trash}</button>
@@ -561,24 +641,48 @@
       </article>`).join('');
   }
 
+  function renderFilterEmpty() {
+    els.recommendation.innerHTML = `
+      <div class="recommendation-empty">
+        <div>
+          <div class="empty-orbit" aria-hidden="true">滤</div>
+          <h2>没有符合筛选的任务</h2>
+          <p>当前条件：${escapeHTML(describeFilter())}。清单里还有 ${activeTasks().length} 件待办，换个条件就能看到。</p>
+          <div class="empty-actions">
+            <button class="button button-secondary" type="button" data-action="clear-filter">清除筛选</button>
+            <button class="button button-primary" type="button" data-action="new-task">＋ 新建任务</button>
+          </div>
+        </div>
+      </div>`;
+    els.taskList.innerHTML = '';
+    $('#queue-summary').textContent = '筛选后没有任务';
+  }
+
   function renderPriorities() {
     const now = Date.now();
-    const ranked = Core.rankTasks(activeTasks(), state.context, state.weights, now);
+    const pool = visibleTasks();
+    if (!pool.length && isFiltering()) {
+      renderFilterEmpty();
+      return;
+    }
+    const ranked = Core.rankTasks(pool, state.context, state.weights, now);
     const candidates = ranked.filter((result) => !skippedTaskIds.has(result.task.id));
-    const plan = Core.buildTaskPlan(activeTasks(), state.context, state.weights, now, {
+    const plan = Core.buildTaskPlan(pool, state.context, state.weights, now, {
       excludedIds: Array.from(skippedTaskIds),
       limit: 4,
     });
     const recommendation = plan.items[0] || candidates[0] || null;
-    const filteredCount = activeTasks().length - ranked.length;
+    const filteredCount = pool.length - ranked.length;
     renderRecommendation(recommendation, ranked, filteredCount, plan);
     renderTaskList(ranked, recommendation, plan);
 
     const reservedIds = new Set(plan.items.map((item) => item.task.id));
     if (recommendation) reservedIds.add(recommendation.task.id);
     const queueCount = ranked.filter((result) => !reservedIds.has(result.task.id)).length;
+    const prefix = isFiltering() ? '筛选后 · ' : '';
     if (!recommendation && ranked.length) $('#queue-summary').textContent = '已经略过当前所有候选';
-    else if (queueCount) $('#queue-summary').textContent = `计划外还有 ${queueCount} 件`;
+    else if (queueCount) $('#queue-summary').textContent = `${prefix}计划外还有 ${queueCount} 件`;
+    else if (isFiltering()) $('#queue-summary').textContent = `筛选后共 ${pool.length} 件 · 已排满`;
     else if (plan.items.length > 1) $('#queue-summary').textContent = '这段时间已经排满';
     else $('#queue-summary').textContent = '暂时没有更多候补';
   }
@@ -745,13 +849,26 @@
   function completeTask(taskId) {
     const task = findTask(taskId);
     if (!task) return;
+    const previousCompletedAt = task.completedAt || null;
     task.completedAt = new Date().toISOString();
     task.updatedAt = task.completedAt;
     skippedTaskIds.delete(taskId);
     expandedTaskId = expandedTaskId === taskId ? null : expandedTaskId;
+    if (timer && timer.taskId === taskId) stopTimer(true);
     saveState();
     renderAll();
-    toast(`已完成：${task.title}`);
+    toast(`已完成：${task.title}`, {
+      actionLabel: '撤销',
+      onAction: () => {
+        const target = findTask(taskId);
+        if (!target) return;
+        target.completedAt = previousCompletedAt;
+        target.updatedAt = new Date().toISOString();
+        saveState();
+        renderAll();
+        toast('已取消完成');
+      },
+    });
   }
 
   function requestDelete(taskId) {
@@ -766,11 +883,24 @@
       icon: '!',
       danger: true,
       onConfirm: () => {
+        const index = state.tasks.findIndex((item) => item.id === taskId);
+        const snapshot = { ...task };
         state.tasks = state.tasks.filter((item) => item.id !== taskId);
         skippedTaskIds.delete(taskId);
+        if (timer && timer.taskId === taskId) stopTimer(true);
         saveState();
         renderAll();
-        toast('任务已删除');
+        toast('任务已删除', {
+          actionLabel: '撤销',
+          onAction: () => {
+            if (findTask(snapshot.id)) return;
+            const at = clamp(index, 0, state.tasks.length);
+            state.tasks.splice(at, 0, snapshot);
+            saveState();
+            renderAll();
+            toast('已找回这件任务');
+          },
+        });
       },
     });
   }
@@ -783,6 +913,328 @@
     saveState();
     renderAll();
     toast(`已恢复：${task.title}`);
+  }
+
+  const TIMER_TICK = 250;
+
+  function formatClock(seconds) {
+    const total = Math.max(0, Math.ceil(seconds));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const rest = total % 60;
+    return hours ? `${hours}:${pad2(minutes)}:${pad2(rest)}` : `${pad2(minutes)}:${pad2(rest)}`;
+  }
+
+  function updateTimerUI() {
+    if (!timer) return;
+    els.timerClock.textContent = formatClock(timer.remaining);
+    const progress = timer.totalSeconds > 0
+      ? clamp(((timer.totalSeconds - timer.remaining) / timer.totalSeconds) * 100, 0, 100)
+      : 0;
+    els.timerProgress.style.width = `${progress}%`;
+    if (!timer.paused && !timer.finished) {
+      document.title = `${formatClock(timer.remaining)} · ${timer.title}`;
+    }
+  }
+
+  function tickTimer() {
+    if (!timer || timer.paused || timer.finished) return;
+    timer.remaining = Math.max(0, timer.remaining - TIMER_TICK / 1000);
+    if (timer.remaining <= 0) {
+      finishCountdown();
+      return;
+    }
+    updateTimerUI();
+  }
+
+  function beep() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.65);
+      osc.addEventListener('ended', () => { if (ctx.close) ctx.close().catch(() => {}); });
+    } catch (error) {
+      /* 浏览器不允许播放声音时静默跳过 */
+    }
+  }
+
+  function finishCountdown() {
+    timer.finished = true;
+    timer.paused = true;
+    if (timer.intervalId) window.clearInterval(timer.intervalId);
+    timer.intervalId = null;
+    els.timerBar.classList.add('is-finished');
+    els.timerEyebrow.textContent = '时间到';
+    els.timerToggle.textContent = '已结束';
+    els.timerToggle.disabled = true;
+    els.timerClock.textContent = '00:00';
+    els.timerProgress.style.width = '100%';
+    document.title = `时间到 · ${timer.title}`;
+    beep();
+    toast('时间到了，要现在收尾吗？');
+  }
+
+  function startTimer(taskId) {
+    const task = findTask(taskId);
+    if (!task || task.completedAt) return;
+    if (timer) stopTimer(true);
+    const seconds = Math.max(60, Math.round(Number(task.duration) || 30) * 60);
+    timer = {
+      taskId,
+      title: task.title,
+      totalSeconds: seconds,
+      remaining: seconds,
+      paused: false,
+      finished: false,
+      intervalId: null,
+      baseTitle: document.title,
+    };
+    els.timerBar.hidden = false;
+    document.body.classList.add('is-timing');
+    els.timerBar.classList.remove('is-paused', 'is-finished');
+    els.timerTitle.textContent = task.title;
+    els.timerEyebrow.textContent = '正在做';
+    els.timerToggle.textContent = '暂停';
+    els.timerToggle.disabled = false;
+    updateTimerUI();
+    timer.intervalId = window.setInterval(tickTimer, TIMER_TICK);
+    toast(`开始计时：${formatMinutes(task.duration)}`);
+  }
+
+  function toggleTimer() {
+    if (!timer || timer.finished) return;
+    timer.paused = !timer.paused;
+    els.timerToggle.textContent = timer.paused ? '继续' : '暂停';
+    els.timerEyebrow.textContent = timer.paused ? '已暂停' : '正在做';
+    els.timerBar.classList.toggle('is-paused', timer.paused);
+    updateTimerUI();
+  }
+
+  function addTimerMinutes(minutes) {
+    if (!timer) return;
+    timer.totalSeconds += minutes * 60;
+    timer.remaining += minutes * 60;
+    if (timer.finished) {
+      timer.finished = false;
+      timer.paused = false;
+      els.timerBar.classList.remove('is-finished');
+      els.timerToggle.textContent = '暂停';
+      els.timerToggle.disabled = false;
+      els.timerEyebrow.textContent = '正在做';
+      if (!timer.intervalId) timer.intervalId = window.setInterval(tickTimer, TIMER_TICK);
+    }
+    updateTimerUI();
+    toast(`加了 ${minutes} 分钟`);
+  }
+
+  function stopTimer(silent = false) {
+    if (!timer) return;
+    if (timer.intervalId) window.clearInterval(timer.intervalId);
+    if (timer.baseTitle) document.title = timer.baseTitle;
+    els.timerBar.hidden = true;
+    els.timerBar.classList.remove('is-paused', 'is-finished');
+    document.body.classList.remove('is-timing');
+    timer = null;
+    if (!silent) toast('计时器已关闭');
+  }
+
+  function finishTimer() {
+    if (!timer) return;
+    const taskId = timer.taskId;
+    stopTimer(true);
+    requestComplete(taskId);
+  }
+
+  function dateStamp() {
+    const date = new Date();
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  }
+
+  function renderDataSummary() {
+    if (!els.dataSummary) return;
+    els.dataSummary.innerHTML = [
+      `<span><b>${activeTasks().length}</b> 件待办</span>`,
+      `<span><b>${completedTasks().length}</b> 件已完成</span>`,
+      `<span><b>${state.locations.length}</b> 个场所</span>`,
+      `<span>共 ${state.tasks.length} 条记录</span>`,
+    ].join('');
+  }
+
+  function openDataDialog() {
+    renderDataSummary();
+    els.dataHint.textContent = '导入前会先显示文件里有多少任务，再让你确认。';
+    if (!els.dataDialog.open) els.dataDialog.showModal();
+  }
+
+  function exportData() {
+    const payload = {
+      app: 'qingzhonghuanji',
+      version: state.version || 1,
+      exportedAt: new Date().toISOString(),
+      tasks: state.tasks,
+      locations: state.locations,
+      context: state.context,
+      weights: state.weights,
+      preset: state.preset,
+    };
+    try {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `轻重缓急-${dateStamp()}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast(`已导出 ${state.tasks.length} 条记录`);
+      renderDataSummary();
+    } catch (error) {
+      toast('浏览器没能生成备份文件');
+    }
+  }
+
+  function sanitizeTask(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const title = String(raw.title || '').trim().slice(0, 80);
+    if (!title) return null;
+    const number = (value, min, max, fallback) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? clamp(Math.round(parsed), min, max) : fallback;
+    };
+    const isoOrEmpty = (value) => {
+      if (!value) return '';
+      const stamp = new Date(value).getTime();
+      return Number.isFinite(stamp) ? new Date(stamp).toISOString() : '';
+    };
+    const createdAt = isoOrEmpty(raw.createdAt) || new Date().toISOString();
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 80) : makeId(),
+      title,
+      deadline: isoOrEmpty(raw.deadline),
+      duration: number(raw.duration, 1, 720, 30),
+      importance: number(raw.importance, 1, 5, 3),
+      difficulty: number(raw.difficulty, 1, 5, 3),
+      energy: number(raw.energy, 1, 5, 3),
+      location: String(raw.location || '任意').trim().slice(0, 30) || '任意',
+      urgent: Boolean(raw.urgent),
+      notes: String(raw.notes || '').slice(0, 300),
+      createdAt,
+      updatedAt: isoOrEmpty(raw.updatedAt) || createdAt,
+      completedAt: isoOrEmpty(raw.completedAt) || null,
+    };
+  }
+
+  function parseBackup(text) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      throw new Error('这个文件不是有效的 JSON');
+    }
+    const list = Array.isArray(data) ? data : (Array.isArray(data?.tasks) ? data.tasks : null);
+    if (!list) throw new Error('文件里没有找到任务列表');
+    const tasks = list.map(sanitizeTask).filter(Boolean);
+    if (!tasks.length) throw new Error('文件里没有可用的任务');
+    return {
+      tasks,
+      locations: Array.isArray(data?.locations) ? data.locations : [],
+      context: data?.context && typeof data.context === 'object' ? data.context : null,
+      weights: data?.weights && typeof data.weights === 'object' ? data.weights : null,
+      preset: typeof data?.preset === 'string' ? data.preset : null,
+      exportedAt: typeof data?.exportedAt === 'string' ? data.exportedAt : '',
+    };
+  }
+
+  function handleImportFile(file) {
+    if (!file) return;
+    els.importFile.value = '';
+    if (file.size > 5 * 1024 * 1024) {
+      toast('文件超过 5MB，这不像是本工具的备份');
+      return;
+    }
+    const mode = $('input[name="import-mode"]:checked')?.value === 'merge' ? 'merge' : 'replace';
+    file.text().then((text) => {
+      let data;
+      try {
+        data = parseBackup(text);
+      } catch (error) {
+        toast(error.message || '这个文件读不了');
+        return;
+      }
+      const done = data.tasks.filter((task) => task.completedAt).length;
+      const active = data.tasks.length - done;
+      const when = data.exportedAt
+        ? new Date(data.exportedAt).toLocaleString('zh-CN', { hour12: false })
+        : '时间未记录';
+      openConfirm({
+        eyebrow: mode === 'merge' ? '合并导入' : '替换导入',
+        title: mode === 'merge' ? '把这些任务合并进来？' : '要用这份备份替换现在吗？',
+        message: mode === 'merge'
+          ? `文件里有 ${active} 件待办、${done} 件已完成（导出于 ${when}）。现有清单保留，同一条任务以文件为准。`
+          : `文件里有 ${active} 件待办、${done} 件已完成（导出于 ${when}）。当前的 ${state.tasks.length} 条记录、权重和情境会被整体覆盖。`,
+        taskName: file.name,
+        confirmLabel: mode === 'merge' ? '合并导入' : '替换导入',
+        icon: '⇩',
+        danger: mode === 'replace',
+        onConfirm: () => applyImport(data, mode),
+      });
+    }).catch(() => {
+      toast('这个文件读不了');
+    });
+  }
+
+  function applyImport(data, mode) {
+    if (mode === 'replace') {
+      state.tasks = data.tasks;
+      if (data.context) {
+        state.context = {
+          ...state.context,
+          ...data.context,
+          availableMinutes: clamp(Math.round(Number(data.context.availableMinutes) || state.context.availableMinutes), 1, 720),
+          energy: clamp(Math.round(Number(data.context.energy) || 3), 1, 5),
+          mode: MODE_META[data.context.mode] ? data.context.mode : state.context.mode,
+          location: String(data.context.location || '任意').trim().slice(0, 30) || '任意',
+        };
+      }
+      if (data.weights) state.weights = { ...state.weights, ...data.weights };
+      if (data.preset && (Core.PRESETS[data.preset] || data.preset === 'custom')) state.preset = data.preset;
+      state.locations = normalizeLocationList([
+        ...state.locations,
+        ...data.locations,
+        state.context.location,
+        ...data.tasks.map((task) => task.location),
+      ]);
+    } else {
+      const byId = new Map(state.tasks.map((task) => [task.id, task]));
+      data.tasks.forEach((task) => {
+        const existing = byId.get(task.id);
+        if (existing) Object.assign(existing, task);
+        else state.tasks.push(task);
+      });
+      data.locations.forEach((location) => rememberLocation(location));
+      data.tasks.forEach((task) => rememberLocation(task.location));
+    }
+    skippedTaskIds.clear();
+    searchQuery = '';
+    activeFilter = 'all';
+    syncSearchUI();
+    if (timer && !findTask(timer.taskId)) stopTimer(true);
+    saveState();
+    renderAll();
+    closeDialog(els.dataDialog);
+    toast(mode === 'merge' ? `已合并 ${data.tasks.length} 条记录` : `已恢复 ${data.tasks.length} 条记录`);
   }
 
   function openCompletedDrawer() {
@@ -813,7 +1265,7 @@
 
   function swapRecommendation() {
     const currentId = els.recommendation.querySelector('.recommendation-card')?.dataset.taskId;
-    const ranked = Core.rankTasks(activeTasks(), state.context, state.weights, Date.now());
+    const ranked = Core.rankTasks(visibleTasks(), state.context, state.weights, Date.now());
     if (!currentId || ranked.length <= 1) {
       toast('现在没有另一件同样合适的任务可换');
       return;
@@ -821,6 +1273,25 @@
     skippedTaskIds.add(currentId);
     renderPriorities();
     toast('已换一个推荐');
+  }
+
+  function syncSearchUI() {
+    if (els.searchInput.value !== searchQuery) els.searchInput.value = searchQuery;
+    els.clearSearch.hidden = !searchQuery;
+    $$('#filter-chips [data-filter]').forEach((button) => {
+      const on = button.dataset.filter === activeFilter;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  function clearFilters() {
+    searchQuery = '';
+    activeFilter = 'all';
+    skippedTaskIds.clear();
+    syncSearchUI();
+    renderPriorities();
+    toast('已清除筛选');
   }
 
   function chooseLocation(value) {
@@ -861,8 +1332,57 @@
     $('#open-completed-sidebar').addEventListener('click', openCompletedDrawer);
     $('#close-completed').addEventListener('click', closeCompletedDrawer);
     els.drawerBackdrop.addEventListener('click', closeCompletedDrawer);
+
+    $('#open-data').addEventListener('click', openDataDialog);
+    $('#import-data-sidebar').addEventListener('click', openDataDialog);
+    $('#export-data-sidebar').addEventListener('click', exportData);
+    $('#export-data').addEventListener('click', exportData);
+    els.importFile.addEventListener('change', (event) => handleImportFile(event.target.files?.[0]));
+
+    $('#timer-toggle').addEventListener('click', toggleTimer);
+    $('#timer-add').addEventListener('click', () => addTimerMinutes(5));
+    $('#timer-done').addEventListener('click', finishTimer);
+    $('#timer-close').addEventListener('click', () => stopTimer());
+
+    els.searchInput.addEventListener('input', (event) => {
+      searchQuery = event.target.value.trim().toLocaleLowerCase('zh-CN');
+      els.clearSearch.hidden = !event.target.value;
+      skippedTaskIds.clear();
+      renderPriorities();
+    });
+    els.searchInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        searchQuery = '';
+        els.searchInput.value = '';
+        syncSearchUI();
+        renderPriorities();
+      }
+    });
+    els.clearSearch.addEventListener('click', () => {
+      searchQuery = '';
+      els.searchInput.value = '';
+      syncSearchUI();
+      renderPriorities();
+      els.searchInput.focus();
+    });
+    els.filterChips.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-filter]');
+      if (!button) return;
+      activeFilter = FILTERS[button.dataset.filter] ? button.dataset.filter : 'all';
+      skippedTaskIds.clear();
+      syncSearchUI();
+      renderPriorities();
+    });
+
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && els.completedDrawer.classList.contains('is-open')) closeCompletedDrawer();
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+      const dialogOpen = $$('dialog[open]').length > 0;
+      if (event.key === '/' && !typing && !dialogOpen) {
+        event.preventDefault();
+        els.searchInput.focus();
+      }
     });
 
     const durationInput = $('#available-duration');
@@ -959,7 +1479,7 @@
     $$('[data-close-dialog]').forEach((button) => {
       button.addEventListener('click', () => closeDialog(document.getElementById(button.dataset.closeDialog)));
     });
-    [els.taskDialog, els.confirmDialog, els.modeHelpDialog, $('#location-dialog')].forEach((dialog) => {
+    [els.taskDialog, els.confirmDialog, els.modeHelpDialog, els.dataDialog, $('#location-dialog')].forEach((dialog) => {
       dialog.addEventListener('click', (event) => {
         if (event.target === dialog) closeDialog(dialog);
       });
@@ -981,9 +1501,11 @@
       if (!action) return;
       const card = event.target.closest('[data-task-id]');
       const taskId = card?.dataset.taskId;
+      if (action === 'start' && taskId) startTimer(taskId);
       if (action === 'complete' && taskId) requestComplete(taskId);
       if (action === 'edit' && taskId) openTaskDialog(taskId);
       if (action === 'swap') swapRecommendation();
+      if (action === 'clear-filter') clearFilters();
       if (action === 'new-task') openTaskDialog();
       if (action === 'soft-mode') {
         state.context.mode = 'soft';
@@ -1008,6 +1530,7 @@
       const card = event.target.closest('[data-task-id]');
       if (!button || !card) return;
       const taskId = card.dataset.taskId;
+      if (button.dataset.action === 'start') startTimer(taskId);
       if (button.dataset.action === 'complete') requestComplete(taskId);
       if (button.dataset.action === 'edit') openTaskDialog(taskId);
       if (button.dataset.action === 'delete') requestDelete(taskId);
@@ -1036,6 +1559,7 @@
   }
 
   initWeightControls();
+  syncSearchUI();
   renderAll();
   bindEvents();
   if (!storageAvailable) toast('浏览器阻止了本地存储，本次修改不会在刷新后保留');

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17211e">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2317211e'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h13' stroke='%23d8f36b' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
   <title>轻重缓急 · 现在该做什么</title>
-  <link rel="stylesheet" href="styles.css?v=duration-fields">
+  <link rel="stylesheet" href="styles.css?v=tools-1">
 </head>
 <body>
   <div class="app-shell">
@@ -20,6 +20,9 @@
         <span id="topbar-summary">正在整理你的清单</span>
       </div>
       <div class="topbar-actions">
+        <button class="button button-ghost" id="open-data" type="button" aria-haspopup="dialog">
+          数据
+        </button>
         <button class="button button-ghost" id="open-completed-top" type="button" aria-haspopup="dialog">
           已完成 <span class="count-badge" id="completed-count-top">0</span>
         </button>
@@ -70,7 +73,11 @@
 
         <div class="sidebar-footer">
           <span class="storage-indicator" aria-hidden="true"></span>
-          <span>数据只保存在这台设备</span>
+          <span class="storage-copy">数据只保存在这台设备</span>
+          <span class="footer-actions">
+            <button class="text-button" id="export-data-sidebar" type="button">备份</button>
+            <button class="text-button" id="import-data-sidebar" type="button">恢复</button>
+          </span>
         </div>
       </aside>
 
@@ -95,6 +102,22 @@
           </div>
           <p id="queue-summary">正在计算</p>
         </div>
+
+        <div class="queue-tools">
+          <div class="search-field">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="task-search" type="search" placeholder="搜索任务名称或备注" autocomplete="off" aria-label="搜索任务">
+            <button class="search-clear" id="clear-search" type="button" aria-label="清除搜索" hidden>×</button>
+          </div>
+          <div class="filter-chips" id="filter-chips" role="group" aria-label="筛选任务">
+            <button type="button" class="is-active" data-filter="all">全部</button>
+            <button type="button" data-filter="today">今天截止</button>
+            <button type="button" data-filter="overdue">已逾期</button>
+            <button type="button" data-filter="urgent">加急</button>
+            <button type="button" data-filter="nodeadline">无截止</button>
+          </div>
+        </div>
+
         <section id="task-list" class="task-list" aria-label="候补任务"></section>
       </main>
 
@@ -339,10 +362,77 @@
       <div class="dialog-actions"><button class="button button-primary" type="button" data-close-dialog="mode-help-dialog">知道了</button></div>
     </dialog>
 
+    <dialog id="data-dialog" class="app-dialog data-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">数据</span>
+          <h2>备份与恢复</h2>
+        </div>
+        <button class="icon-button dialog-close" type="button" data-close-dialog="data-dialog" aria-label="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="dialog-intro">任务只存在这个浏览器里。换设备、清缓存、换浏览器都会丢，导出一个文件就能留存，也能搬到另一台设备。</p>
+      <div class="data-summary" id="data-summary"></div>
+
+      <section class="data-block">
+        <div class="data-block-head">
+          <b>导出备份</b>
+          <small>下载一个 .json 文件</small>
+        </div>
+        <button class="button button-primary" id="export-data" type="button">导出备份文件</button>
+      </section>
+
+      <section class="data-block">
+        <div class="data-block-head">
+          <b>恢复备份</b>
+          <small>选择之前导出的 .json</small>
+        </div>
+        <div class="import-mode" id="import-mode" role="radiogroup" aria-label="导入方式">
+          <label class="import-mode-option">
+            <input type="radio" name="import-mode" value="replace" checked>
+            <span><b>替换</b><small>用文件覆盖当前清单</small></span>
+          </label>
+          <label class="import-mode-option">
+            <input type="radio" name="import-mode" value="merge">
+            <span><b>合并</b><small>保留现有，同任务以文件为准</small></span>
+          </label>
+        </div>
+        <label class="button button-secondary import-pick">
+          选择备份文件
+          <input id="import-file" type="file" accept="application/json,.json" hidden>
+        </label>
+        <p class="data-hint" id="data-hint">导入前会先显示文件里有多少任务，再让你确认。</p>
+      </section>
+
+      <div class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close-dialog="data-dialog">关闭</button>
+      </div>
+    </dialog>
+
+    <div class="timer-bar" id="timer-bar" hidden role="region" aria-label="任务计时器" aria-live="polite">
+      <div class="timer-progress" id="timer-progress"></div>
+      <div class="timer-body">
+        <div class="timer-info">
+          <span class="eyebrow" id="timer-eyebrow">正在做</span>
+          <b id="timer-title">—</b>
+        </div>
+        <div class="timer-clock" id="timer-clock">00:00</div>
+        <div class="timer-actions">
+          <button class="button button-secondary" id="timer-toggle" type="button">暂停</button>
+          <button class="button button-secondary" id="timer-add" type="button">+5 分钟</button>
+          <button class="button button-primary" id="timer-done" type="button">完成</button>
+          <button class="icon-button" id="timer-close" type="button" aria-label="关闭计时器">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="scoring.js"></script>
-  <script src="app.js?v=duration-fields"></script>
+  <script src="scoring.js?v=tools-1"></script>
+  <script src="app.js?v=tools-1"></script>
 </body>
 </html>

@@ -642,6 +642,8 @@ svg { display: block; }
   outline: 0;
 }
 .repeat-custom input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(12,103,91,.08); }
+.repeat-preview { margin: -4px 0 11px; color: var(--green); font-size: 12.5px; line-height: 1.6; }
+.repeat-preview[hidden] { display: none; }
 .tag.repeat { color: #4d3c07; background: #fdf3c9; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0 13px; }
 .switch-row > span:first-child b { display: block; font-size: 13px; }

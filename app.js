@@ -773,6 +773,7 @@
     $('#repeat-custom').hidden = !isCustom;
     if (isCustom) $('#task-repeat-days').value = days;
     $('#repeat-hint').textContent = days ? `${repeatLabel(days)}一次` : '只做一次';
+    syncRepeatPreview();
   }
 
   function currentRepeatEvery() {
@@ -783,6 +784,30 @@
       return clamp(Number.isFinite(typed) && typed >= 2 ? Math.round(typed) : 3, 2, 60);
     }
     return Number(active.dataset.repeat) || 0;
+  }
+
+  function syncRepeatPreview() {
+    const hint = $('#repeat-preview');
+    if (!hint) return;
+    const days = currentRepeatEvery();
+    if (!days) {
+      hint.hidden = true;
+      hint.textContent = '';
+      return;
+    }
+    hint.hidden = false;
+    const tail = days === 1 ? '之后每天顺延一次' : `之后每 ${days} 天顺延一次`;
+    const raw = $('#task-deadline').value;
+    if (!raw) {
+      hint.textContent = `还没填截止时间：会先放在今天 23:00，${tail}。`;
+      return;
+    }
+    const stamp = new Date(raw);
+    if (!Number.isFinite(stamp.getTime())) {
+      hint.textContent = `截止时间格式不对，${tail}。`;
+      return;
+    }
+    hint.textContent = `下一次：${formatDeadline(stamp.toISOString(), false)}，${tail}。`;
   }
 
   function nextRepeatDate(task) {
@@ -1476,7 +1501,10 @@
       });
       const typed = Number($('#task-repeat-days').value);
       if (Number.isFinite(typed) && typed >= 2) $('#repeat-hint').textContent = `每 ${Math.round(typed)} 天一次`;
+      syncRepeatPreview();
     });
+    $('#task-deadline').addEventListener('input', syncRepeatPreview);
+    $('#task-deadline').addEventListener('change', syncRepeatPreview);
 
     els.searchInput.addEventListener('input', (event) => {
       searchQuery = event.target.value.trim().toLocaleLowerCase('zh-CN');

@@ -105,7 +105,8 @@ svg { display: block; }
   box-shadow: 0 0 0 5px rgba(216,243,107,.1);
 }
 .topbar-actions { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
-.topbar-install { border: 1px dashed rgba(23,33,30,.22); background: rgba(255,255,255,.5); }
+.topbar-actions .topbar-install { color: var(--lime); border: 1px dashed rgba(216,243,107,.45); background: rgba(216,243,107,.08); }
+.topbar-actions .topbar-install:hover { color: #17211e; background: var(--lime); border-color: var(--lime); }
 .button {
   min-height: 42px;
   border: 0;

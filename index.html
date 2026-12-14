@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.json">
   <title>轻重缓急 · 现在该做什么</title>
-  <link rel="stylesheet" href="styles.css?v=newtask-2">
+  <link rel="stylesheet" href="styles.css?v=duration-1">
 </head>
 <body>
   <div class="app-shell">
@@ -254,16 +254,23 @@
             <input id="task-deadline" name="deadline" type="datetime-local">
           </label>
           <label class="form-field">
-            <span>预计耗时</span>
-            <div class="input-suffix"><input id="task-duration" name="duration" type="number" min="1" max="720" step="5" value="30" required><i>分钟</i></div>
+            <span>预计耗时 <output id="task-duration-output">30 分钟</output></span>
+            <div class="duration-pair" id="task-duration" role="group" aria-label="预计耗时">
+              <input id="task-hours" name="durationHours" type="number" min="0" max="12" step="1" value="0" inputmode="numeric" aria-label="小时数">
+              <span>小时</span>
+              <input id="task-minutes" name="durationMinutes" type="number" min="0" max="59" step="1" value="30" inputmode="numeric" aria-label="分钟数">
+              <span>分钟</span>
+            </div>
           </label>
         </div>
         <div class="duration-chips" id="task-duration-chips" aria-label="快捷耗时">
-          <button type="button" data-duration="10">10</button>
-          <button type="button" data-duration="20">20</button>
-          <button type="button" data-duration="30" class="is-active">30</button>
-          <button type="button" data-duration="45">45</button>
-          <button type="button" data-duration="60">60</button>
+          <button type="button" data-duration="10">10 分</button>
+          <button type="button" data-duration="20">20 分</button>
+          <button type="button" data-duration="30" class="is-active">30 分</button>
+          <button type="button" data-duration="45">45 分</button>
+          <button type="button" data-duration="60">1 小时</button>
+          <button type="button" data-duration="90">1.5 小时</button>
+          <button type="button" data-duration="120">2 小时</button>
         </div>
 
         <div class="form-grid">
@@ -454,7 +461,7 @@
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="scoring.js?v=newtask-2"></script>
-  <script src="app.js?v=newtask-2"></script>
+  <script src="scoring.js?v=duration-1"></script>
+  <script src="app.js?v=duration-1"></script>
 </body>
 </html>

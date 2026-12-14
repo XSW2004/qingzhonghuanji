@@ -554,7 +554,7 @@
   function taskMeta(result) {
     const task = result.task;
     const bits = [
-      `<span><b>${task.duration}</b> 分钟</span>`,
+      `<span>${formatMinutes(task.duration)}</span>`,
       `<span>${escapeHTML(relativeDeadline(task.deadline))}</span>`,
       `<span>${escapeHTML(task.location || '任意')}</span>`,
       `<span>难度 <b>${task.difficulty}</b>/5</span>`,
@@ -748,11 +748,26 @@
     $('#task-energy-output').textContent = `${$('#task-energy').value} / 5`;
   }
 
+  function readTaskDuration() {
+    const hours = Number($('#task-hours').value) || 0;
+    const minutes = Number($('#task-minutes').value) || 0;
+    return Math.round(hours * 60 + minutes);
+  }
+
+  function writeTaskDuration(total) {
+    const value = Math.max(0, Math.round(Number(total) || 0));
+    $('#task-hours').value = Math.floor(value / 60);
+    $('#task-minutes').value = value % 60;
+    syncTaskDurationChips();
+  }
+
   function syncTaskDurationChips() {
-    const value = Number($('#task-duration').value);
+    const value = readTaskDuration();
     $$('#task-duration-chips [data-duration]').forEach((button) => {
       button.classList.toggle('is-active', Number(button.dataset.duration) === value);
     });
+    const hint = $('#task-duration-output');
+    if (hint) hint.textContent = value > 0 ? formatMinutes(value) : '还空着';
   }
 
   function repeatLabel(every) {
@@ -836,7 +851,7 @@
     $('#task-form-error').textContent = '';
     $('#task-title').value = task?.title || '';
     $('#task-deadline').value = toDatetimeLocal(task?.deadline || '');
-    $('#task-duration').value = task?.duration || 30;
+    writeTaskDuration(task?.duration || 30);
     $('#task-importance').value = task?.importance || 4;
     $('#task-difficulty').value = task?.difficulty || 3;
     $('#task-location').value = task?.location || '任意';
@@ -857,15 +872,15 @@
   function submitTask(event) {
     event.preventDefault();
     const title = $('#task-title').value.trim();
-    const duration = Number($('#task-duration').value);
+    const duration = readTaskDuration();
     if (!title) {
       $('#task-form-error').textContent = '请先写一个任务名称。';
       $('#task-title').focus();
       return;
     }
     if (!Number.isFinite(duration) || duration < 1) {
-      $('#task-form-error').textContent = '预计耗时需要是大于 0 的分钟数。';
-      $('#task-duration').focus();
+      $('#task-form-error').textContent = '预计耗时至少要 1 分钟。';
+      $('#task-minutes').focus();
       return;
     }
     const deadlineValue = $('#task-deadline').value;
@@ -875,7 +890,7 @@
     const payload = {
       title,
       deadline: deadlineValue ? new Date(deadlineValue).toISOString() : '',
-      duration: Math.round(duration),
+      duration: clamp(Math.round(duration), 1, 720),
       importance: Number($('#task-importance').value),
       difficulty: Number($('#task-difficulty').value),
       location: $('#task-location').value.trim() || '任意',
@@ -1724,12 +1739,12 @@
     $('#task-importance').addEventListener('input', syncTaskRanges);
     $('#task-difficulty').addEventListener('input', syncTaskRanges);
     $('#task-energy').addEventListener('input', syncTaskRanges);
-    $('#task-duration').addEventListener('input', syncTaskDurationChips);
+    $('#task-hours').addEventListener('input', syncTaskDurationChips);
+    $('#task-minutes').addEventListener('input', syncTaskDurationChips);
     $('#task-duration-chips').addEventListener('click', (event) => {
       const button = event.target.closest('[data-duration]');
       if (!button) return;
-      $('#task-duration').value = button.dataset.duration;
-      syncTaskDurationChips();
+      writeTaskDuration(Number(button.dataset.duration));
     });
     els.taskForm.addEventListener('submit', submitTask);
 

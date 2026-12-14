@@ -611,6 +611,10 @@ svg { display: block; }
 .input-suffix { position: relative; }
 .input-suffix input { padding-right: 46px !important; }
 .input-suffix i { position: absolute; top: 50%; right: 11px; transform: translateY(-50%); color: var(--muted); font-size: 11.5px; font-style: normal; pointer-events: none; }
+.duration-pair { display: flex; align-items: center; gap: 6px; }
+.duration-pair input[type="number"] { flex: 1; width: 0; min-width: 0; padding: 0 6px; font-family: var(--font-data); font-size: 14px; font-weight: 800; text-align: center; -moz-appearance: textfield; }
+.duration-pair input[type="number"]::-webkit-inner-spin-button, .duration-pair input[type="number"]::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.duration-pair span { flex: none; color: var(--muted); font-size: 12px; }
 .duration-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: -3px 0 13px; }
 .duration-chips button { min-height: 27px; border: 1px solid var(--line); border-radius: 6px; padding: 0 9px; color: var(--muted); background: var(--surface); font-family: var(--font-data); font-size: 11.5px; cursor: pointer; }
 .duration-chips button:hover, .duration-chips button.is-active { border-color: var(--green); color: var(--green); background: #edf5f1; }

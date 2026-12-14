@@ -609,7 +609,7 @@
             <div class="detail-item"><span>所需精力</span><b>${task.energy} / 5</b></div>
             <div class="detail-item"><span>所需场所</span><b>${escapeHTML(task.location || '任意')}</b></div>
           </div>
-          <p class="detail-reason">${escapeHTML(contributionSentence(result))} 当前得分构成：${escapeHTML(factorDetails)}。${task.notes ? `备注：${escapeHTML(task.notes)}` : ''}</p>
+          <p class="detail-reason">${escapeHTML(contributionSentence(result))} 当前得分构成：${escapeHTML(factorDetails)}。${repeatLabel(task.repeatEvery) ? `重复：${escapeHTML(repeatLabel(task.repeatEvery))}一次${task.doneCount ? `，已完成 ${task.doneCount} 次` : ''}。` : ''}${task.notes ? `备注：${escapeHTML(task.notes)}` : ''}</p>
         </div>
       </article>`;
   }

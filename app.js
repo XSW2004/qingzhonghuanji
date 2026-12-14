@@ -18,9 +18,9 @@
   ];
 
   const MODE_META = {
-    strict: { name: '严格过滤', copy: '时间和场所不符的任务都会隐藏，只留下现在确实能做的。' },
-    hybrid: { name: '混合规则', copy: '超出可用时间的任务暂时收起，场所不符会降权并提示。' },
-    soft: { name: '软性排序', copy: '所有任务都保留，时间和场所冲突会降权，并在卡片上说明风险。' },
+    strict: { name: '严格过滤', copy: '只推荐时间和场所都合适的任务，其余仍留在清单里，标注「此刻不合适」。' },
+    hybrid: { name: '混合规则', copy: '优先推荐时间够用的任务，场所不符的降权；所有待办都看得到。' },
+    soft: { name: '软性排序', copy: '所有任务都参与排序，时间和场所冲突只降权，不会隐藏。' },
   };
 
   const ICONS = {
@@ -474,12 +474,12 @@
       '</section>';
   }
 
-  function renderRecommendation(result, ranked, filteredCount, plan) {
+  function renderRecommendation(result, ranked, suppressedCount, plan) {
     if (!result) {
       const hasActive = activeTasks().length > 0;
       const heading = hasActive ? '这会儿没有合适的任务' : '清单已经空了';
       const copy = hasActive
-        ? `当前有 ${formatMinutes(state.context.availableMinutes)}，场所是「${escapeHTML(state.context.location)}」。${filteredCount ? `有 ${filteredCount} 件任务被当前规则收起。` : '可以换个过滤模式，或补一件现在能做的事。'}`
+        ? `当前有 ${formatMinutes(state.context.availableMinutes)}，场所是「${escapeHTML(state.context.location)}」。清单里的 ${activeTasks().length} 件待办都还在这里，可以改条件或补一件现在能做的事。`
         : '待办已经处理完。去做点不需要被清单管理的事吧。';
       els.recommendation.innerHTML = `
         <div class="recommendation-empty">
@@ -499,8 +499,11 @@
     const task = result.task;
     const reasons = buildReasons(result);
     const score = result.score;
+    const blocked = Boolean(result.blocked);
     const overdue = task.deadline && new Date(task.deadline).getTime() < Date.now();
-    const summary = plan.items.length > 1
+    const summary = blocked
+      ? '此刻条件对不上，所以它排在后面，但不会从清单里消失；时间或场所一变，它会自己升上来。'
+      : plan.items.length > 1
       ? `这 ${formatMinutes(plan.availableMinutes)} 足够完成 ${plan.items.length} 件。建议从第一件开始，按顺序推进。`
       : score >= 80
         ? '当前的时间、场所和优先级都很配合。现在开始，阻力最小。'
@@ -512,7 +515,7 @@
       <article class="recommendation-card" data-task-id="${escapeHTML(task.id)}">
         <div class="rec-layout">
           <div>
-            <div class="rec-topline"><span class="rec-kicker">现在最值得做</span><span class="rec-now">${escapeHTML(modeMeta().name)}</span></div>
+            <div class="rec-topline"><span class="rec-kicker${blocked ? ' is-blocked' : ''}">${blocked ? '此刻不合适，但仍是待办' : '现在最值得做'}</span><span class="rec-now">${escapeHTML(modeMeta().name)}</span></div>
             <h2 class="rec-title" data-testid="recommendation-title">${escapeHTML(task.title)}</h2>
             <div class="rec-meta">
               ${repeatBadge(task, 'rec-repeat')}
@@ -558,6 +561,7 @@
       `<span>${escapeHTML(relativeDeadline(task.deadline))}</span>`,
       `<span>${escapeHTML(task.location || '任意')}</span>`,
       `<span>难度 <b>${task.difficulty}</b>/5</span>`,
+      result.blocked ? '<span class="tag tag-blocked" title="现在不满足时间或场所条件，仍然留在清单里">此刻不合适</span>' : '',
     ];
     return bits.join('');
   }
@@ -681,18 +685,19 @@
       limit: 4,
     });
     const recommendation = plan.items[0] || candidates[0] || null;
-    const filteredCount = pool.length - ranked.length;
-    renderRecommendation(recommendation, ranked, filteredCount, plan);
+    const blockedCount = ranked.filter((result) => result.blocked).length;
+    renderRecommendation(recommendation, ranked, blockedCount, plan);
     renderTaskList(ranked, recommendation, plan);
 
     const reservedIds = new Set(plan.items.map((item) => item.task.id));
     if (recommendation) reservedIds.add(recommendation.task.id);
-    const queueCount = ranked.filter((result) => !reservedIds.has(result.task.id)).length;
+    const queue = ranked.filter((result) => !reservedIds.has(result.task.id));
+    const queueBlocked = queue.filter((result) => result.blocked).length;
     const prefix = isFiltering() ? '筛选后 · ' : '';
     if (!recommendation && ranked.length) $('#queue-summary').textContent = '已经略过当前所有候选';
-    else if (queueCount) $('#queue-summary').textContent = `${prefix}计划外还有 ${queueCount} 件`;
+    else if (queue.length) $('#queue-summary').textContent = `${prefix}还有 ${queue.length} 件待办${queueBlocked ? ` · ${queueBlocked} 件此刻不合适` : ''}`;
     else if (isFiltering()) $('#queue-summary').textContent = `筛选后共 ${pool.length} 件 · 已排满`;
-    else if (plan.items.length > 1) $('#queue-summary').textContent = '这段时间已经排满';
+    else if (plan.items.length > 1) $('#queue-summary').textContent = `这段时间排满 · 全部 ${pool.length} 件都在上面`;
     else $('#queue-summary').textContent = '暂时没有更多候补';
   }
 
@@ -929,10 +934,11 @@
     }
     const placed = document.querySelector(`#task-list [data-task-id="${createdId}"], .recommendation-card[data-task-id="${createdId}"], .rec-plan-item[data-task-id="${createdId}"]`);
     if (placed) {
-      toast('任务已加入清单，位置已标出');
+      const blockedNode = placed.querySelector('.tag-blocked');
+      toast(blockedNode ? '任务已加入清单，标注了「此刻不合适」' : '任务已加入清单，位置已标出');
       revealTask(createdId);
     } else {
-      toast('任务已保存，但当前可用时间或场所暂时把它收起了');
+      toast('任务已加入清单');
     }
   }
 

@@ -127,13 +127,17 @@
   function rankTasks(tasks, context, weights = DEFAULT_WEIGHTS, now = Date.now()) {
     const mode = context.mode || 'hybrid';
     return tasks
-      .map((task) => evaluateTask(task, { ...context, mode }, weights, now))
-      .filter((result) => {
-        if (mode === 'strict') return result.timeFits && result.locationMatch;
-        if (mode === 'hybrid') return result.timeFits;
-        return true;
+      .map((task) => {
+        const result = evaluateTask(task, { ...context, mode }, weights, now);
+        const blocked = mode === 'strict'
+          ? !(result.timeFits && result.locationMatch)
+          : mode === 'hybrid'
+            ? !result.timeFits
+            : false;
+        return { ...result, blocked };
       })
       .sort((a, b) => {
+        if (a.blocked !== b.blocked) return a.blocked ? 1 : -1;
         if (b.score !== a.score) return b.score - a.score;
         return new Date(a.task.deadline || 8640000000000000) - new Date(b.task.deadline || 8640000000000000);
       });
@@ -149,7 +153,7 @@
 
     while (items.length < limit && pool.length) {
       const ranked = rankTasks(pool, { ...context, availableMinutes: remainingMinutes }, weights, now);
-      const candidate = ranked.find((result) => result.timeFits);
+      const candidate = ranked.find((result) => !result.blocked && result.timeFits);
       if (!candidate) break;
       const duration = Math.max(1, Number(candidate.task.duration) || 1);
       remainingMinutes = Math.max(0, remainingMinutes - duration);

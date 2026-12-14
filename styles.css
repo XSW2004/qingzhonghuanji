@@ -276,6 +276,7 @@ svg { display: block; }
 .rec-layout { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; }
 .rec-topline { display: flex; align-items: center; gap: 9px; margin-bottom: 18px; }
 .rec-kicker { color: var(--lime); font-size: 13px; font-weight: 800; letter-spacing: .14em; }
+.rec-kicker.is-blocked { color: #ffd8a8; letter-spacing: .06em; }
 .rec-now { display: inline-flex; align-items: center; gap: 5px; color: #b9cbc4; font-size: 13px; }
 .rec-now::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--coral); }
 .rec-title { max-width: 650px; margin: 0; font-family: var(--font-display); font-size: clamp(30px, 4vw, 47px); font-weight: 700; line-height: 1.14; letter-spacing: -.025em; overflow-wrap: anywhere; }
@@ -651,6 +652,7 @@ svg { display: block; }
 .repeat-preview { margin: -4px 0 11px; color: var(--green); font-size: 12.5px; line-height: 1.6; }
 .repeat-preview[hidden] { display: none; }
 .tag.repeat { color: #4d3c07; background: #fdf3c9; }
+.tag.tag-blocked { color: #8a4a1d; background: #fdeee0; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0 13px; }
 .switch-row > span:first-child b { display: block; font-size: 13px; }
 .switch-row > span:first-child small { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; }

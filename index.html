@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.json">
   <title>轻重缓急 · 现在该做什么</title>
-  <link rel="stylesheet" href="styles.css?v=duration-1">
+  <link rel="stylesheet" href="styles.css?v=visible-1">
 </head>
 <body>
   <div class="app-shell">
@@ -62,7 +62,7 @@
             <button class="text-button" id="open-mode-help" type="button" aria-label="查看规则说明">?</button>
           </div>
           <p class="rule-name" id="sidebar-mode-name">混合规则</p>
-          <p class="rule-copy" id="sidebar-mode-copy">超出可用时间的任务暂时收起，场所不符会降权并提示。</p>
+          <p class="rule-copy" id="sidebar-mode-copy">优先推荐时间够用的任务，场所不符的降权；所有待办都看得到。</p>
         </section>
 
         <section class="sidebar-section" aria-labelledby="preset-title">
@@ -201,15 +201,15 @@
           <div class="mode-stack" id="mode-stack">
             <button class="mode-option" type="button" data-mode="strict">
               <span class="mode-radio" aria-hidden="true"></span>
-              <span><b>严格过滤</b><small>时间和场所不符都隐藏</small></span>
+              <span><b>严格过滤</b><small>不合条件的不推荐，标注后仍可见</small></span>
             </button>
             <button class="mode-option is-active" type="button" data-mode="hybrid">
               <span class="mode-radio" aria-hidden="true"></span>
-              <span><b>混合规则</b><small>时间不符隐藏，场所不符降权</small></span>
+              <span><b>混合规则</b><small>时间不够的排后面，全部可见</small></span>
             </button>
             <button class="mode-option" type="button" data-mode="soft">
               <span class="mode-radio" aria-hidden="true"></span>
-              <span><b>软性排序</b><small>不隐藏，只降权并提示风险</small></span>
+              <span><b>软性排序</b><small>不分类，只降权并提示风险</small></span>
             </button>
           </div>
         </section>
@@ -384,9 +384,9 @@
         </button>
       </div>
       <div class="help-list">
-        <div><b>严格过滤</b><p>时间不够或场所不符的任务直接不进入推荐队列。</p></div>
-        <div><b>混合规则</b><p>时间不够的任务隐藏；场所不符保留，但明显降权并说明原因。</p></div>
-        <div><b>软性排序</b><p>所有任务都保留，时间和场所冲突会降权，风险写在任务卡上。</p></div>
+        <div><b>严格过滤</b><p>只把时间和场所都合适的任务排进推荐；不合条件的会标上「此刻不合适」，仍留在清单里。</p></div>
+        <div><b>混合规则</b><p>时间不够的任务排到后面并标注原因，场所不符的降权；每一件待办都看得到。</p></div>
+        <div><b>软性排序</b><p>所有任务一起排序，时间和场所冲突只降权，风险写在卡片上。</p></div>
       </div>
       <div class="dialog-actions"><button class="button button-primary" type="button" data-close-dialog="mode-help-dialog">知道了</button></div>
     </dialog>
@@ -461,7 +461,7 @@
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="scoring.js?v=duration-1"></script>
-  <script src="app.js?v=duration-1"></script>
+  <script src="scoring.js?v=visible-1"></script>
+  <script src="app.js?v=visible-1"></script>
 </body>
 </html>

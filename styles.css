@@ -988,7 +988,7 @@ body.is-timing .toast-region { bottom: 122px; }
 .rec-plan-item {
   min-height: 43px;
   display: grid;
-  grid-template-columns: 25px minmax(0, 1fr) auto 28px;
+  grid-template-columns: 25px minmax(0, 1fr) auto 28px 28px;
   align-items: center;
   gap: 8px;
   border-radius: 8px;
@@ -1027,6 +1027,19 @@ body.is-timing .toast-region { bottom: 122px; }
 }
 .plan-complete:hover { color: var(--ink); border-color: var(--lime); background: var(--lime); }
 .plan-complete svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; }
+.plan-edit {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 7px;
+  color: #c9d9d2;
+  background: transparent;
+  cursor: pointer;
+}
+.plan-edit:hover { color: var(--ink); border-color: var(--lime); background: var(--lime); }
+.plan-edit svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; }
 .rec-plan-note { margin: 8px 1px 0; color: #90aaa0; font-size: 12.5px; line-height: 1.5; }
 .plan-task small.has-conflict { color: #f0bd79; }
 @media (max-width: 680px) {

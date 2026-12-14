@@ -463,6 +463,7 @@
         '<span class="plan-order">' + item.order + '</span>' +
         '<div class="plan-task"><b>' + escapeHTML(item.task.title) + '</b><small class="' + conflictClass + '">' + formatMinutes(item.task.duration) + conflict + '</small></div>' +
         '<span class="plan-score">' + item.score + '</span>' +
+        '<button class="plan-edit" type="button" data-action="edit" aria-label="编辑 ' + escapeHTML(item.task.title) + '">' + ICONS.edit + '</button>' +
         '<button class="plan-complete" type="button" data-action="complete" aria-label="完成 ' + escapeHTML(item.task.title) + '">' + ICONS.check + '</button>' +
         '</li>';
     }).join('');

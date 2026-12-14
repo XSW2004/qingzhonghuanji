@@ -514,6 +514,7 @@
             <div class="rec-topline"><span class="rec-kicker">现在最值得做</span><span class="rec-now">${escapeHTML(modeMeta().name)}</span></div>
             <h2 class="rec-title" data-testid="recommendation-title">${escapeHTML(task.title)}</h2>
             <div class="rec-meta">
+              ${repeatBadge(task, 'rec-repeat')}
               <span>◷ ${formatMinutes(task.duration)}</span>
               <span class="${overdue ? 'is-alert' : ''}">${escapeHTML(relativeDeadline(task.deadline))}</span>
               <span>⌖ ${escapeHTML(task.location || '任意')}</span>
@@ -524,7 +525,7 @@
             ${result.warnings.length ? `<div class="rec-warnings">${result.warnings.map((warning) => `<span class="rec-warning">△ ${escapeHTML(warning)}</span>`).join('')}</div>` : ''}
             <div class="rec-actions">
               <button class="button rec-start" type="button" data-action="start">▶ 开始做</button>
-              <button class="button rec-complete" type="button" data-action="complete">完成这件事</button>
+              <button class="button rec-complete" type="button" data-action="complete">${task.repeatEvery ? '完成这一次' : '完成这件事'}</button>
               <button class="button rec-swap" type="button" data-action="swap">换一件</button>
               <button class="button rec-edit" type="button" data-action="edit">编辑</button>
             </div>
@@ -560,10 +561,17 @@
     return bits.join('');
   }
 
+  function repeatBadge(task, className = 'tag repeat') {
+    const label = repeatLabel(task.repeatEvery);
+    if (!label) return '';
+    return `<span class="${className}" title="重复任务：${label}一次，完成后自动顺延">↻ ${label}</span>`;
+  }
+
   function renderTaskCard(result) {
     const task = result.task;
     const expanded = expandedTaskId === task.id;
     const tags = [
+      repeatBadge(task),
       task.urgent ? '<span class="tag urgent">加急</span>' : '',
       task.importance >= 5 ? '<span class="tag">重要</span>' : '',
     ].join('');
@@ -746,6 +754,52 @@
     });
   }
 
+  function repeatLabel(every) {
+    const days = Number(every) || 0;
+    if (days <= 0) return '';
+    if (days === 1) return '每天';
+    if (days === 7) return '每周';
+    return `每 ${days} 天`;
+  }
+
+  function syncRepeatUI(every) {
+    const days = Number(every) || 0;
+    const isCustom = days >= 2 && days !== 7;
+    $$('#task-repeat button').forEach((button) => {
+      const key = button.dataset.repeat;
+      const active = key === 'custom' ? isCustom : Number(key) === days;
+      button.classList.toggle('is-active', active);
+    });
+    $('#repeat-custom').hidden = !isCustom;
+    if (isCustom) $('#task-repeat-days').value = days;
+    $('#repeat-hint').textContent = days ? `${repeatLabel(days)}一次` : '只做一次';
+  }
+
+  function currentRepeatEvery() {
+    const active = $('#task-repeat button.is-active');
+    if (!active) return 0;
+    if (active.dataset.repeat === 'custom') {
+      const typed = Number($('#task-repeat-days').value);
+      return clamp(Number.isFinite(typed) && typed >= 2 ? Math.round(typed) : 3, 2, 60);
+    }
+    return Number(active.dataset.repeat) || 0;
+  }
+
+  function nextRepeatDate(task) {
+    const days = Number(task.repeatEvery) || 0;
+    if (days < 1) return '';
+    const step = days * 86400000;
+    const now = Date.now();
+    const base = task.deadline ? new Date(task.deadline).getTime() : now;
+    let next = (Number.isFinite(base) ? base : now) + step;
+    let guard = 0;
+    while (next <= now && guard < 600) {
+      next += step;
+      guard += 1;
+    }
+    return new Date(next).toISOString();
+  }
+
   function openTaskDialog(taskId = null) {
     const task = taskId ? findTask(taskId) : null;
     els.taskForm.reset();
@@ -765,6 +819,7 @@
     $('#task-notes').value = task?.notes || '';
     syncTaskRanges();
     syncTaskDurationChips();
+    syncRepeatUI(task?.repeatEvery || 0);
     els.taskDialog.showModal();
     window.setTimeout(() => $('#task-title').focus(), 30);
   }
@@ -801,8 +856,14 @@
       energy: Number($('#task-energy').value),
       urgent: $('#task-urgent').checked,
       notes: $('#task-notes').value.trim(),
+      repeatEvery: currentRepeatEvery(),
       updatedAt: now,
     };
+    if (payload.repeatEvery > 0 && !payload.deadline) {
+      const anchor = new Date();
+      anchor.setHours(23, 0, 0, 0);
+      payload.deadline = anchor.toISOString();
+    }
     if (existing) {
       Object.assign(existing, payload);
     } else {
@@ -835,6 +896,20 @@
   function requestComplete(taskId) {
     const task = findTask(taskId);
     if (!task) return;
+    const repeatDays = Number(task.repeatEvery) || 0;
+    if (repeatDays > 0) {
+      const every = repeatLabel(repeatDays);
+      openConfirm({
+        eyebrow: `重复任务 · ${every}`,
+        title: '这次做完了吗？',
+        message: '确认后它会留在这份清单里，截止时间顺延到下一次，不会进入「已完成」。',
+        taskName: `${task.title} · ${every}`,
+        confirmLabel: '完成这一次',
+        icon: '↻',
+        onConfirm: () => completeTask(taskId),
+      });
+      return;
+    }
     openConfirm({
       eyebrow: '完成确认',
       title: '这件事真的完成了吗？',
@@ -849,6 +924,41 @@
   function completeTask(taskId) {
     const task = findTask(taskId);
     if (!task) return;
+    const now = new Date().toISOString();
+    const repeatDays = Number(task.repeatEvery) || 0;
+    if (repeatDays > 0) {
+      const snapshot = {
+        deadline: task.deadline || '',
+        lastDoneAt: task.lastDoneAt || '',
+        doneCount: Number(task.doneCount) || 0,
+        updatedAt: task.updatedAt || '',
+      };
+      task.deadline = nextRepeatDate(task);
+      task.lastDoneAt = now;
+      task.doneCount = snapshot.doneCount + 1;
+      task.completedAt = null;
+      task.updatedAt = now;
+      skippedTaskIds.delete(taskId);
+      expandedTaskId = expandedTaskId === taskId ? null : expandedTaskId;
+      if (timer && timer.taskId === taskId) stopTimer(true);
+      saveState();
+      renderAll();
+      toast(`完成一次 · 下次 ${formatDeadline(task.deadline, false)}`, {
+        actionLabel: '撤销',
+        onAction: () => {
+          const target = findTask(taskId);
+          if (!target) return;
+          target.deadline = snapshot.deadline;
+          target.lastDoneAt = snapshot.lastDoneAt;
+          target.doneCount = snapshot.doneCount;
+          target.updatedAt = snapshot.updatedAt || new Date().toISOString();
+          saveState();
+          renderAll();
+          toast('已撤销这次完成');
+        },
+      });
+      return;
+    }
     const previousCompletedAt = task.completedAt || null;
     task.completedAt = new Date().toISOString();
     task.updatedAt = task.completedAt;
@@ -1130,6 +1240,9 @@
       location: String(raw.location || '任意').trim().slice(0, 30) || '任意',
       urgent: Boolean(raw.urgent),
       notes: String(raw.notes || '').slice(0, 300),
+      repeatEvery: number(raw.repeatEvery, 0, 60, 0),
+      lastDoneAt: isoOrEmpty(raw.lastDoneAt) || '',
+      doneCount: number(raw.doneCount, 0, 9999, 0),
       createdAt,
       updatedAt: isoOrEmpty(raw.updatedAt) || createdAt,
       completedAt: isoOrEmpty(raw.completedAt) || null,
@@ -1343,6 +1456,27 @@
     $('#timer-add').addEventListener('click', () => addTimerMinutes(5));
     $('#timer-done').addEventListener('click', finishTimer);
     $('#timer-close').addEventListener('click', () => stopTimer());
+
+    $$('#task-repeat button').forEach((button) => {
+      button.addEventListener('click', () => {
+        const key = button.dataset.repeat;
+        if (key === 'custom') {
+          const typed = Number($('#task-repeat-days').value);
+          syncRepeatUI(Number.isFinite(typed) && typed >= 2 ? typed : 3);
+          $('#task-repeat-days').focus();
+          $('#task-repeat-days').select();
+          return;
+        }
+        syncRepeatUI(Number(key));
+      });
+    });
+    $('#task-repeat-days').addEventListener('input', () => {
+      $$('#task-repeat button').forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.repeat === 'custom');
+      });
+      const typed = Number($('#task-repeat-days').value);
+      if (Number.isFinite(typed) && typed >= 2) $('#repeat-hint').textContent = `每 ${Math.round(typed)} 天一次`;
+    });
 
     els.searchInput.addEventListener('input', (event) => {
       searchQuery = event.target.value.trim().toLocaleLowerCase('zh-CN');

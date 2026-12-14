@@ -85,7 +85,8 @@
     const timeFits = duration <= available;
     const placeFits = locationMatches(task.location, context.location);
     const durationRatio = duration / available;
-    const daysNeglected = Math.max(0, (now - new Date(task.createdAt || now).getTime()) / 86400000);
+    const neglectAnchor = task.lastDoneAt || task.createdAt || now;
+    const daysNeglected = Math.max(0, (now - new Date(neglectAnchor).getTime()) / 86400000);
 
     const factors = {
       deadline: deadlineFactor(task.deadline, now),

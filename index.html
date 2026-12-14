@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#17211e">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2317211e'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h13' stroke='%23d8f36b' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
   <title>轻重缓急 · 现在该做什么</title>
-  <link rel="stylesheet" href="styles.css?v=tools-1">
+  <link rel="stylesheet" href="styles.css?v=repeat-1">
 </head>
 <body>
   <div class="app-shell">
@@ -283,6 +283,22 @@
           </label>
         </div>
 
+        <div class="field-label-row repeat-label-row">
+          <span class="field-label">重复</span>
+          <span class="field-hint" id="repeat-hint">只做一次</span>
+        </div>
+        <div class="repeat-row" id="task-repeat" role="group" aria-label="重复周期">
+          <button type="button" data-repeat="0" class="is-active">不重复</button>
+          <button type="button" data-repeat="1">每天</button>
+          <button type="button" data-repeat="7">每周</button>
+          <button type="button" data-repeat="custom">每隔…天</button>
+        </div>
+        <div class="repeat-custom" id="repeat-custom" hidden>
+          <span>每隔</span>
+          <input id="task-repeat-days" type="number" min="2" max="60" step="1" value="3" inputmode="numeric" aria-label="每隔几天重复一次">
+          <span>天重复一次</span>
+        </div>
+
         <label class="switch-row">
           <span><b>临时加急</b><small>这件事需要插到前面</small></span>
           <input id="task-urgent" name="urgent" type="checkbox">
@@ -432,7 +448,7 @@
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <script src="scoring.js?v=tools-1"></script>
-  <script src="app.js?v=tools-1"></script>
+  <script src="scoring.js?v=repeat-1"></script>
+  <script src="app.js?v=repeat-1"></script>
 </body>
 </html>

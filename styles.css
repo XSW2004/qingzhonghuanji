@@ -291,6 +291,7 @@ svg { display: block; }
   font-size: 13px;
 }
 .rec-meta span.is-alert { color: #ffe0da; border-color: rgba(255,114,94,.4); background: rgba(255,114,94,.1); }
+.rec-meta .rec-repeat { color: #17211e; border-color: var(--lime); background: var(--lime); font-weight: 800; }
 .rec-copy { max-width: 610px; margin: 17px 0 0; color: #b7ccc4; font-size: 13px; line-height: 1.7; }
 .rec-reasons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 17px; }
 .reason-chip { border-radius: 6px; padding: 5px 8px; color: #d7e3de; background: rgba(255,255,255,.06); font-size: 11.5px; }
@@ -611,6 +612,37 @@ svg { display: block; }
 .duration-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: -3px 0 13px; }
 .duration-chips button { min-height: 27px; border: 1px solid var(--line); border-radius: 6px; padding: 0 9px; color: var(--muted); background: var(--surface); font-family: var(--font-data); font-size: 11.5px; cursor: pointer; }
 .duration-chips button:hover, .duration-chips button.is-active { border-color: var(--green); color: var(--green); background: #edf5f1; }
+.repeat-label-row { margin-top: 13px; }
+.repeat-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 9px; }
+.repeat-row button {
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 11px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.repeat-row button:hover, .repeat-row button.is-active { border-color: var(--green); color: var(--green); background: #edf5f1; }
+.repeat-custom { display: flex; align-items: center; gap: 7px; margin: 0 0 11px; color: var(--muted); font-size: 12.5px; }
+.repeat-custom[hidden] { display: none; }
+.repeat-custom input {
+  width: 66px;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 9px;
+  color: var(--ink);
+  background: var(--surface);
+  font-family: var(--font-data);
+  font-size: 13px;
+  text-align: center;
+  outline: 0;
+}
+.repeat-custom input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(12,103,91,.08); }
+.tag.repeat { color: #4d3c07; background: #fdf3c9; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0 13px; }
 .switch-row > span:first-child b { display: block; font-size: 13px; }
 .switch-row > span:first-child small { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; }

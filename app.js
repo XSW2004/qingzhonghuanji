@@ -910,9 +910,14 @@
     renderAll();
     if (existing) {
       toast('任务已更新');
-    } else {
+      return;
+    }
+    const placed = document.querySelector(`#task-list [data-task-id="${createdId}"], .recommendation-card[data-task-id="${createdId}"], .rec-plan-item[data-task-id="${createdId}"]`);
+    if (placed) {
       toast('任务已加入清单，位置已标出');
       revealTask(createdId);
+    } else {
+      toast('任务已保存，但当前可用时间或场所暂时把它收起了');
     }
   }
 

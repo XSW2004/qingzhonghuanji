@@ -1191,6 +1191,59 @@
     requestComplete(taskId);
   }
 
+  let installPrompt = null;
+
+  function downloadShortcutFile() {
+    const body = [
+      '[InternetShortcut]',
+      'URL=https://xsw2004.github.io/qingzhonghuanji/',
+      'IconIndex=0',
+      '',
+    ].join('\r\n');
+    const blob = new Blob([body], { type: 'application/internet-shortcut' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '轻重缓急.url';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function handleInstall() {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    if (installPrompt) {
+      const prompt = installPrompt;
+      installPrompt = null;
+      try {
+        const started = prompt.prompt();
+        if (started && typeof started.catch === 'function') started.catch(() => {});
+        if (prompt.userChoice && typeof prompt.userChoice.then === 'function') {
+          prompt.userChoice.then((choice) => {
+            if (choice?.outcome === 'accepted') toast('正在装到桌面，稍候会出现图标');
+            else toast('没有安装，随时可以再点一次');
+          }).catch(() => {});
+        }
+        return;
+      } catch (error) {
+        /* 浏览器不给装，就退回下载快捷方式 */
+      }
+    }
+    if (isIOS) {
+      toast('iPhone / iPad：点底部分享按钮，选「添加到主屏幕」');
+      return;
+    }
+    downloadShortcutFile();
+    toast('已下载快捷方式文件，拖到桌面就能用');
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
   function dateStamp() {
     const date = new Date();
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
@@ -1472,6 +1525,16 @@
     els.drawerBackdrop.addEventListener('click', closeCompletedDrawer);
 
     $('#open-data').addEventListener('click', openDataDialog);
+    $('#install-app').addEventListener('click', handleInstall);
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      installPrompt = event;
+    });
+    window.addEventListener('appinstalled', () => {
+      installPrompt = null;
+      toast('已装到桌面，之后双击图标就能打开');
+    });
+    registerServiceWorker();
     $('#import-data-sidebar').addEventListener('click', openDataDialog);
     $('#export-data-sidebar').addEventListener('click', exportData);
     $('#export-data').addEventListener('click', exportData);

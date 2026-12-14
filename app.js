@@ -890,17 +890,43 @@
       anchor.setHours(23, 0, 0, 0);
       payload.deadline = anchor.toISOString();
     }
+    let createdId = null;
     if (existing) {
       Object.assign(existing, payload);
     } else {
-      state.tasks.unshift({ ...payload, id: makeId(), createdAt: now, completedAt: null });
+      const created = { ...payload, id: makeId(), createdAt: now, completedAt: null };
+      state.tasks.unshift(created);
+      createdId = created.id;
     }
     rememberLocation(payload.location);
     skippedTaskIds.clear();
     saveState();
     closeDialog(els.taskDialog);
+    if (createdId) {
+      searchQuery = '';
+      activeFilter = 'all';
+      syncSearchUI();
+    }
     renderAll();
-    toast(existing ? '任务已更新' : '任务已加入清单');
+    if (existing) {
+      toast('任务已更新');
+    } else {
+      toast('任务已加入清单，位置已标出');
+      revealTask(createdId);
+    }
+  }
+
+  function revealTask(taskId) {
+    window.setTimeout(() => {
+      const selector = `[data-task-id="${taskId}"]`;
+      const inRecommendation = els.recommendation.querySelector(selector);
+      const inQueue = els.taskList.querySelector(selector);
+      const node = inRecommendation || inQueue || els.recommendation.querySelector('.recommendation-card');
+      if (!node) return;
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      node.classList.add('is-flash');
+      window.setTimeout(() => node.classList.remove('is-flash'), 2400);
+    }, 80);
   }
 
   function openConfirm(options) {

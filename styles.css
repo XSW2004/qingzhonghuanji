@@ -1073,3 +1073,15 @@ body.is-timing .toast-region { bottom: 122px; }
   .topbar-actions { flex: 1 1 100%; justify-content: flex-end; }
   .main-heading h1 { white-space: normal; }
 }
+
+/* 新建任务后定位并高亮 */
+.is-flash {
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+  animation: task-flash 2.2s ease-out forwards;
+}
+@keyframes task-flash {
+  0%, 20% { outline-color: rgba(216, 243, 107, 1); }
+  100% { outline-color: rgba(216, 243, 107, 0); }
+}
+
